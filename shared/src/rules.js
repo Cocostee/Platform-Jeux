@@ -187,14 +187,58 @@ function checkAndClearColumns(state, player) {
   return completed;
 }
 
-/* Vérifications post-action : colonnes complètes (sera étendu pour le dernier tour en Task 0.12) */
-function applyPostMoveChecks(state, player) {
-  const removed = checkAndClearColumns(state, player);
-  state._lastEvent = removed.length > 0 ? { type: 'columns-completed', seat: player.seatIndex, columns: removed } : null;
+/* Vrai si toutes les cartes existantes (non supprimées) sont révélées */
+export function isGridFullyRevealed(player) {
+  return player.grid.every(row => row.every(c => c === null || c.revealed));
 }
 
-/* Avance au siège suivant en sautant les joueurs ayant tout révélé */
+/* Somme des valeurs des cartes révélées d'un joueur (cartes nulles = colonne supprimée = 0) */
+export function gridSum(player) {
+  let sum = 0;
+  for (const row of player.grid) for (const c of row) if (c) sum += c.value;
+  return sum;
+}
+
+/* Calcule les scores finaux ; double le score de l'initiateur s'il n'a pas le score le plus bas */
+export function computeFinalScores(state) {
+  const sums = state.players.map(p => ({ userId: p.userId, seatIndex: p.seatIndex, score: gridSum(p) }));
+  const minScore = Math.min(...sums.map(s => s.score));
+  const initiatorIdx = sums.findIndex(s => s.userId === state.lastRoundTriggeredBy);
+  if (initiatorIdx >= 0 && sums[initiatorIdx].score > minScore) {
+    sums[initiatorIdx].score *= 2;
+  }
+  return sums;
+}
+
+/* Vérifications post-action : colonnes complètes + détection du dernier tour */
+function applyPostMoveChecks(state, player) {
+  const removed = checkAndClearColumns(state, player);
+  if (state.lastRoundTriggeredBy === null && isGridFullyRevealed(player)) {
+    state.lastRoundTriggeredBy = player.userId;
+    state.turnsRemainingInLastRound = state.players.length - 1;
+    state._lastEvent = { type: 'last-round', triggeredBy: player.userId };
+  } else if (removed.length > 0) {
+    state._lastEvent = { type: 'columns-completed', seat: player.seatIndex, columns: removed };
+  } else {
+    state._lastEvent = null;
+  }
+}
+
+/* Avance au siège suivant. Gère le décompte du dernier tour et la fin de partie */
 function endTurn(state) {
+  if (state.lastRoundTriggeredBy !== null && state.turnsRemainingInLastRound !== null) {
+    /* On vient de jouer le tour de quelqu'un qui n'est PAS l'initiateur */
+    const justPlayed = state.players[state.currentTurn];
+    if (justPlayed.userId !== state.lastRoundTriggeredBy) {
+      state.turnsRemainingInLastRound -= 1;
+    }
+    if (state.turnsRemainingInLastRound <= 0) {
+      state.status = 'FINISHED';
+      state.finalScores = computeFinalScores(state);
+      state.turnPhase = 'END';
+      return;
+    }
+  }
   state.currentTurn = (state.currentTurn + 1) % state.players.length;
   state.turnPhase = 'DRAW';
   state.drawnCard = null;

@@ -127,7 +127,7 @@ describe('revealInitial', () => {
   });
 });
 
-import { drawFromDeck, drawFromDiscard, exchange, discardDrawn, revealCard, findCompletedColumns, removeColumn } from './rules.js';
+import { drawFromDeck, drawFromDiscard, exchange, discardDrawn, revealCard, findCompletedColumns, removeColumn, computeFinalScores, isGridFullyRevealed } from './rules.js';
 
 function playingState() {
   let s = createInitialState({
@@ -325,5 +325,66 @@ describe('column completion', () => {
     expect(next.players[turn].grid[0][0]).toBe(null);
     expect(next.players[turn].grid[1][0]).toBe(null);
     expect(next.players[turn].grid[2][0]).toBe(null);
+  });
+});
+
+describe('last round + scoring', () => {
+  it('detects when a player has all cards revealed', () => {
+    const s = playingState();
+    s.players[0].grid.forEach(row => row.forEach(c => { if (c) c.revealed = true; }));
+    expect(isGridFullyRevealed(s.players[0])).toBe(true);
+    expect(isGridFullyRevealed(s.players[1])).toBe(false);
+  });
+
+  it('triggers last round on revealCard when grid fully revealed', () => {
+    const s = playingState();
+    const turn = s.currentTurn;
+    const player = s.players[turn];
+    /* Tout révéler sauf 1 carte */
+    player.grid.forEach(row => row.forEach(c => { if (c) c.revealed = true; }));
+    let lastHidden = null;
+    outer: for (let r = 0; r < 3; r++) for (let cc = 0; cc < 4; cc++) {
+      if (player.grid[r][cc]) { player.grid[r][cc].revealed = false; lastHidden = { r, c: cc }; break outer; }
+    }
+    s.turnPhase = 'REVEAL_REQUIRED';
+    const next = revealCard(s, { userId: player.userId, row: lastHidden.r, col: lastHidden.c });
+    expect(next.lastRoundTriggeredBy).toBe(player.userId);
+    expect(next.turnsRemainingInLastRound).toBe(s.players.length - 1);
+  });
+
+  it('computes final scores: sum of revealed cards', () => {
+    const s = playingState();
+    s.players[0].grid = [
+      [{value:1,revealed:true},{value:2,revealed:true},{value:3,revealed:true},{value:4,revealed:true}],
+      [{value:5,revealed:true},{value:6,revealed:true},{value:7,revealed:true},{value:8,revealed:true}],
+      [{value:9,revealed:true},{value:10,revealed:true},{value:11,revealed:true},{value:12,revealed:true}],
+    ];
+    s.players[1].grid = [
+      [{value:0,revealed:true},{value:0,revealed:true},{value:0,revealed:true},{value:0,revealed:true}],
+      [{value:0,revealed:true},{value:0,revealed:true},{value:0,revealed:true},{value:0,revealed:true}],
+      [{value:1,revealed:true},{value:1,revealed:true},{value:1,revealed:true},{value:1,revealed:true}],
+    ];
+    s.lastRoundTriggeredBy = s.players[1].userId;       /* p2 a déclenché et a le score le plus bas */
+    const scores = computeFinalScores(s);
+    expect(scores[0].score).toBe(78);
+    expect(scores[1].score).toBe(4);                     /* pas de pénalité, score le plus bas */
+  });
+
+  it('doubles initiator score if not lowest', () => {
+    const s = playingState();
+    s.players[0].grid = [
+      [{value:1,revealed:true},{value:1,revealed:true},{value:1,revealed:true},{value:1,revealed:true}],
+      [{value:1,revealed:true},{value:1,revealed:true},{value:1,revealed:true},{value:1,revealed:true}],
+      [{value:1,revealed:true},{value:1,revealed:true},{value:1,revealed:true},{value:1,revealed:true}],
+    ];
+    s.players[1].grid = [
+      [{value:0,revealed:true},{value:0,revealed:true},{value:0,revealed:true},{value:0,revealed:true}],
+      [{value:0,revealed:true},{value:0,revealed:true},{value:0,revealed:true},{value:0,revealed:true}],
+      [{value:0,revealed:true},{value:0,revealed:true},{value:0,revealed:true},{value:0,revealed:true}],
+    ];
+    s.lastRoundTriggeredBy = s.players[0].userId;       /* p1 a déclenché mais p2 a 0, plus bas */
+    const scores = computeFinalScores(s);
+    expect(scores[0].score).toBe(24);                    /* 12 × 2 */
+    expect(scores[1].score).toBe(0);
   });
 });
