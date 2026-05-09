@@ -127,7 +127,7 @@ describe('revealInitial', () => {
   });
 });
 
-import { drawFromDeck, drawFromDiscard, exchange, discardDrawn, revealCard } from './rules.js';
+import { drawFromDeck, drawFromDiscard, exchange, discardDrawn, revealCard, findCompletedColumns, removeColumn } from './rules.js';
 
 function playingState() {
   let s = createInitialState({
@@ -270,5 +270,60 @@ describe('revealCard', () => {
     const userId = s.players[s.currentTurn].userId;
     s.turnPhase = 'REVEAL_REQUIRED';
     expect(() => revealCard(s, { userId, row: 0, col: 0 })).toThrow(/already revealed/i);
+  });
+});
+
+describe('column completion', () => {
+  it('finds columns with 3 identical revealed values', () => {
+    const s = playingState();
+    const player = s.players[0];
+    for (let r = 0; r < 3; r++) {
+      player.grid[r][2].value = 7;
+      player.grid[r][2].revealed = true;
+    }
+    expect(findCompletedColumns(player)).toEqual([2]);
+  });
+
+  it('does not detect column with non-revealed cards', () => {
+    const s = playingState();
+    const player = s.players[0];
+    for (let r = 0; r < 3; r++) {
+      player.grid[r][1].value = 5;
+    }
+    player.grid[0][1].revealed = true;
+    player.grid[1][1].revealed = true;
+    /* row 2 still hidden */
+    expect(findCompletedColumns(player)).toEqual([]);
+  });
+
+  it('removeColumn pushes 3 cards to discard and marks slots null', () => {
+    const s = playingState();
+    const player = s.players[0];
+    for (let r = 0; r < 3; r++) {
+      player.grid[r][0].value = 10;
+      player.grid[r][0].revealed = true;
+    }
+    removeColumn(s, player, 0);
+    expect(s.discard.slice(-3)).toEqual([10, 10, 10]);
+    expect(player.grid[0][0]).toBe(null);
+    expect(player.grid[1][0]).toBe(null);
+    expect(player.grid[2][0]).toBe(null);
+  });
+
+  it('exchange action triggers column removal', () => {
+    const s = playingState();
+    const turn = s.currentTurn;
+    const player = s.players[turn];
+    const userId = player.userId;
+    /* Préparer 2 cartes de col 0 révélées à 5, 3e cachée */
+    player.grid[0][0] = { value: 5, revealed: true };
+    player.grid[1][0] = { value: 5, revealed: true };
+    player.grid[2][0] = { value: 0, revealed: false };
+    s.turnPhase = 'DRAWN';
+    s.drawnCard = 5;
+    const next = exchange(s, { userId, row: 2, col: 0 });
+    expect(next.players[turn].grid[0][0]).toBe(null);
+    expect(next.players[turn].grid[1][0]).toBe(null);
+    expect(next.players[turn].grid[2][0]).toBe(null);
   });
 });

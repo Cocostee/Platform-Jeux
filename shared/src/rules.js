@@ -157,9 +157,40 @@ export function revealCard(state, { userId, row, col }) {
   return state;
 }
 
-/* À implémenter dans tâches suivantes — pour l'instant stub */
+/* Cherche les colonnes où les 3 cartes sont révélées et de même valeur */
+export function findCompletedColumns(player) {
+  const cols = [];
+  for (let c = 0; c < GRID_COLS; c++) {
+    const cards = [player.grid[0][c], player.grid[1][c], player.grid[2][c]];
+    if (cards.every(card => card && card.revealed) && cards[0].value === cards[1].value && cards[1].value === cards[2].value) {
+      cols.push(c);
+    }
+  }
+  return cols;
+}
+
+/* Vide la colonne : push 3 valeurs en défausse, met null sur les 3 cellules */
+export function removeColumn(state, player, colIndex) {
+  for (let r = 0; r < GRID_ROWS; r++) {
+    const card = player.grid[r][colIndex];
+    if (card) {
+      state.discard.push(card.value);
+      player.grid[r][colIndex] = null;
+    }
+  }
+}
+
+/* Détecte les colonnes complètes après un move et les supprime */
+function checkAndClearColumns(state, player) {
+  const completed = findCompletedColumns(player);
+  for (const col of completed) removeColumn(state, player, col);
+  return completed;
+}
+
+/* Vérifications post-action : colonnes complètes (sera étendu pour le dernier tour en Task 0.12) */
 function applyPostMoveChecks(state, player) {
-  /* sera complété par la détection de colonnes identiques + dernier tour */
+  const removed = checkAndClearColumns(state, player);
+  state._lastEvent = removed.length > 0 ? { type: 'columns-completed', seat: player.seatIndex, columns: removed } : null;
 }
 
 /* Avance au siège suivant en sautant les joueurs ayant tout révélé */
