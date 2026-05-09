@@ -97,6 +97,15 @@ export function drawFromDeck(state, { userId }) {
   return state;
 }
 
+/* Pioche depuis la défausse. Le joueur DOIT ensuite l'échanger (pas de défausse possible) */
+export function drawFromDiscard(state, { userId }) {
+  assertTurnAndPhase(state, userId, 'DRAW');
+  if (state.discard.length === 0) throw new Error('Cannot draw from empty discard');
+  state.drawnCard = state.discard.pop();
+  state.turnPhase = 'EXCHANGE_OR_REVEAL';
+  return state;
+}
+
 /* Quand le deck est épuisé, on garde le top de la défausse, on remélange le reste comme nouveau deck */
 function reshuffleDiscardIntoDeck(state) {
   if (state.discard.length <= 1) return;

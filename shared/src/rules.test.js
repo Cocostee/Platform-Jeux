@@ -127,25 +127,25 @@ describe('revealInitial', () => {
   });
 });
 
-import { drawFromDeck } from './rules.js';
+import { drawFromDeck, drawFromDiscard } from './rules.js';
+
+function playingState() {
+  let s = createInitialState({
+    roomCode: 'X',
+    players: [
+      { userId: 'u1', username: 'A', seatIndex: 0 },
+      { userId: 'u2', username: 'B', seatIndex: 1 },
+    ],
+    seed: 1,
+  });
+  s = revealInitial(s, { userId: 'u1', row: 0, col: 0 });
+  s = revealInitial(s, { userId: 'u1', row: 0, col: 1 });
+  s = revealInitial(s, { userId: 'u2', row: 0, col: 0 });
+  s = revealInitial(s, { userId: 'u2', row: 0, col: 1 });
+  return s;
+}
 
 describe('drawFromDeck', () => {
-  function playingState() {
-    let s = createInitialState({
-      roomCode: 'X',
-      players: [
-        { userId: 'u1', username: 'A', seatIndex: 0 },
-        { userId: 'u2', username: 'B', seatIndex: 1 },
-      ],
-      seed: 1,
-    });
-    s = revealInitial(s, { userId: 'u1', row: 0, col: 0 });
-    s = revealInitial(s, { userId: 'u1', row: 0, col: 1 });
-    s = revealInitial(s, { userId: 'u2', row: 0, col: 0 });
-    s = revealInitial(s, { userId: 'u2', row: 0, col: 1 });
-    return s;
-  }
-
   it('takes top card from deck into drawnCard', () => {
     const s = playingState();
     const userId = s.players[s.currentTurn].userId;
@@ -169,5 +169,24 @@ describe('drawFromDeck', () => {
     const otherUser = s.players.find(p => p.seatIndex !== s.currentTurn).userId;
     expect(() => drawFromDeck(s, { userId: otherUser }))
       .toThrow(/not your turn/i);
+  });
+});
+
+describe('drawFromDiscard', () => {
+  it('moves top of discard to drawnCard, phase EXCHANGE_OR_REVEAL', () => {
+    const s = playingState();
+    const top = s.discard[s.discard.length - 1];
+    const userId = s.players[s.currentTurn].userId;
+    const next = drawFromDiscard(s, { userId });
+    expect(next.drawnCard).toBe(top);
+    expect(next.discard).toHaveLength(0);
+    expect(next.turnPhase).toBe('EXCHANGE_OR_REVEAL');
+  });
+
+  it('rejects when discard is empty', () => {
+    const s = playingState();
+    s.discard = [];
+    expect(() => drawFromDiscard(s, { userId: s.players[s.currentTurn].userId }))
+      .toThrow(/empty discard/i);
   });
 });
