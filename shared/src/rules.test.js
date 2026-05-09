@@ -126,3 +126,48 @@ describe('revealInitial', () => {
     expect(state.currentTurn).toBe(0);
   });
 });
+
+import { drawFromDeck } from './rules.js';
+
+describe('drawFromDeck', () => {
+  function playingState() {
+    let s = createInitialState({
+      roomCode: 'X',
+      players: [
+        { userId: 'u1', username: 'A', seatIndex: 0 },
+        { userId: 'u2', username: 'B', seatIndex: 1 },
+      ],
+      seed: 1,
+    });
+    s = revealInitial(s, { userId: 'u1', row: 0, col: 0 });
+    s = revealInitial(s, { userId: 'u1', row: 0, col: 1 });
+    s = revealInitial(s, { userId: 'u2', row: 0, col: 0 });
+    s = revealInitial(s, { userId: 'u2', row: 0, col: 1 });
+    return s;
+  }
+
+  it('takes top card from deck into drawnCard', () => {
+    const s = playingState();
+    const userId = s.players[s.currentTurn].userId;
+    const deckTop = s.deck[s.deck.length - 1];
+    const initialDeckLength = s.deck.length;
+    const next = drawFromDeck(s, { userId });
+    expect(next.drawnCard).toBe(deckTop);
+    expect(next.deck).toHaveLength(initialDeckLength - 1);
+    expect(next.turnPhase).toBe('DRAWN');
+  });
+
+  it('rejects when not in DRAW phase', () => {
+    const s = playingState();
+    s.turnPhase = 'DRAWN';
+    expect(() => drawFromDeck(s, { userId: s.players[s.currentTurn].userId }))
+      .toThrow(/phase/i);
+  });
+
+  it('rejects when not the player turn', () => {
+    const s = playingState();
+    const otherUser = s.players.find(p => p.seatIndex !== s.currentTurn).userId;
+    expect(() => drawFromDeck(s, { userId: otherUser }))
+      .toThrow(/not your turn/i);
+  });
+});

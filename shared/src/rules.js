@@ -77,6 +77,39 @@ export function revealInitial(state, { userId, row, col }) {
   return state;
 }
 
+/* Vérifie que c'est bien le tour du joueur et que la phase correspond */
+function assertTurnAndPhase(state, userId, expectedPhases) {
+  if (state.status !== 'PLAYING') throw new Error('Not in PLAYING status');
+  const player = state.players.find(p => p.userId === userId);
+  if (!player) throw new Error('Player not found');
+  if (player.seatIndex !== state.currentTurn) throw new Error('Not your turn');
+  const phases = Array.isArray(expectedPhases) ? expectedPhases : [expectedPhases];
+  if (!phases.includes(state.turnPhase)) throw new Error(`Wrong phase: expected ${phases.join('|')}, got ${state.turnPhase}`);
+  return player;
+}
+
+/* Pioche la carte du dessus du deck. Si le deck devient vide, on remélange la défausse (sauf top) */
+export function drawFromDeck(state, { userId }) {
+  assertTurnAndPhase(state, userId, 'DRAW');
+  if (state.deck.length === 0) reshuffleDiscardIntoDeck(state);
+  state.drawnCard = state.deck.pop();
+  state.turnPhase = 'DRAWN';
+  return state;
+}
+
+/* Quand le deck est épuisé, on garde le top de la défausse, on remélange le reste comme nouveau deck */
+function reshuffleDiscardIntoDeck(state) {
+  if (state.discard.length <= 1) return;
+  const top = state.discard.pop();
+  const rest = state.discard;
+  for (let i = rest.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [rest[i], rest[j]] = [rest[j], rest[i]];
+  }
+  state.deck = rest;
+  state.discard = [top];
+}
+
 /* Choisit le siège dont la somme des cartes révélées est la plus haute (en cas d'égalité, le plus petit seatIndex) */
 function pickStartingSeat(state) {
   let bestSeat = Infinity;
