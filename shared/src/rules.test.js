@@ -127,7 +127,7 @@ describe('revealInitial', () => {
   });
 });
 
-import { drawFromDeck, drawFromDiscard, exchange } from './rules.js';
+import { drawFromDeck, drawFromDiscard, exchange, discardDrawn, revealCard } from './rules.js';
 
 function playingState() {
   let s = createInitialState({
@@ -224,5 +224,51 @@ describe('exchange', () => {
     s.drawnCard = 0;
     expect(() => exchange(s, { userId: s.players[s.currentTurn].userId, row: 5, col: 0 }))
       .toThrow(/invalid/i);
+  });
+});
+
+describe('discardDrawn', () => {
+  it('moves drawnCard to discard, phase REVEAL_REQUIRED', () => {
+    const s = playingState();
+    const userId = s.players[s.currentTurn].userId;
+    s.turnPhase = 'DRAWN';
+    s.drawnCard = 8;
+    const next = discardDrawn(s, { userId });
+    expect(next.discard[next.discard.length - 1]).toBe(8);
+    expect(next.drawnCard).toBe(null);
+    expect(next.turnPhase).toBe('REVEAL_REQUIRED');
+  });
+
+  it('rejects from EXCHANGE_OR_REVEAL phase', () => {
+    const s = playingState();
+    const userId = s.players[s.currentTurn].userId;
+    s.turnPhase = 'EXCHANGE_OR_REVEAL';
+    s.drawnCard = 1;
+    expect(() => discardDrawn(s, { userId })).toThrow(/phase/i);
+  });
+});
+
+describe('revealCard', () => {
+  it('reveals a hidden card and ends the turn', () => {
+    const s = playingState();
+    const turnBefore = s.currentTurn;
+    const userId = s.players[turnBefore].userId;
+    s.turnPhase = 'REVEAL_REQUIRED';
+    /* Trouver une carte cachée */
+    let r = 0, c = 0;
+    outer: for (let rr = 0; rr < 3; rr++) for (let cc = 0; cc < 4; cc++) {
+      if (!s.players[turnBefore].grid[rr][cc].revealed) { r = rr; c = cc; break outer; }
+    }
+    const next = revealCard(s, { userId, row: r, col: c });
+    expect(next.players[turnBefore].grid[r][c].revealed).toBe(true);
+    expect(next.currentTurn).not.toBe(turnBefore);
+    expect(next.turnPhase).toBe('DRAW');
+  });
+
+  it('rejects revealing already-revealed card', () => {
+    const s = playingState();
+    const userId = s.players[s.currentTurn].userId;
+    s.turnPhase = 'REVEAL_REQUIRED';
+    expect(() => revealCard(s, { userId, row: 0, col: 0 })).toThrow(/already revealed/i);
   });
 });

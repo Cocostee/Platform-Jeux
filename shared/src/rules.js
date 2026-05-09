@@ -136,6 +136,27 @@ export function exchange(state, { userId, row, col }) {
   return state;
 }
 
+/* Défausse la carte piochée du deck. Le joueur DOIT ensuite révéler une carte cachée */
+export function discardDrawn(state, { userId }) {
+  assertTurnAndPhase(state, userId, 'DRAWN');
+  state.discard.push(state.drawnCard);
+  state.drawnCard = null;
+  state.turnPhase = 'REVEAL_REQUIRED';
+  return state;
+}
+
+/* Révèle une carte cachée de la grille. Termine le tour */
+export function revealCard(state, { userId, row, col }) {
+  const player = assertTurnAndPhase(state, userId, 'REVEAL_REQUIRED');
+  if (row < 0 || row >= GRID_ROWS || col < 0 || col >= GRID_COLS) throw new Error('Invalid grid position');
+  const cell = player.grid[row][col];
+  if (cell.revealed) throw new Error('Card already revealed');
+  cell.revealed = true;
+  applyPostMoveChecks(state, player);
+  endTurn(state);
+  return state;
+}
+
 /* À implémenter dans tâches suivantes — pour l'instant stub */
 function applyPostMoveChecks(state, player) {
   /* sera complété par la détection de colonnes identiques + dernier tour */
