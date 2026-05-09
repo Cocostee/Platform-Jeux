@@ -55,3 +55,38 @@ export function createInitialState({ roomCode, players, seed = Date.now() }) {
     seed,
   };
 }
+
+/* Retourne une carte initiale (phase SETUP). Quand tous les joueurs ont révélé 2 cartes, passe en PLAYING. Le premier joueur est celui avec la somme la plus haute */
+export function revealInitial(state, { userId, row, col }) {
+  if (state.status !== 'SETUP') throw new Error('Not in SETUP phase');
+  const player = state.players.find(p => p.userId === userId);
+  if (!player) throw new Error('Player not found');
+  if (player.initialRevealsRemaining <= 0) throw new Error('Player has no reveals remaining');
+  const card = player.grid[row][col];
+  if (card.revealed) throw new Error('Card already revealed');
+
+  card.revealed = true;
+  player.initialRevealsRemaining -= 1;
+
+  const allDone = state.players.every(p => p.initialRevealsRemaining === 0);
+  if (allDone) {
+    state.status = 'PLAYING';
+    state.turnPhase = 'DRAW';
+    state.currentTurn = pickStartingSeat(state);
+  }
+  return state;
+}
+
+/* Choisit le siège dont la somme des cartes révélées est la plus haute (en cas d'égalité, le plus petit seatIndex) */
+function pickStartingSeat(state) {
+  let bestSeat = 0;
+  let bestSum = -Infinity;
+  for (const p of state.players) {
+    const sum = p.grid.flat().filter(c => c.revealed).reduce((a, c) => a + c.value, 0);
+    if (sum > bestSum) {
+      bestSum = sum;
+      bestSeat = p.seatIndex;
+    }
+  }
+  return bestSeat;
+}
