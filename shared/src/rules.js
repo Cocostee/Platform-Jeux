@@ -119,6 +119,35 @@ function reshuffleDiscardIntoDeck(state) {
   state.discard = [top];
 }
 
+/* Échange drawnCard contre la carte (row,col). L'ancienne valeur va à la défausse face visible */
+export function exchange(state, { userId, row, col }) {
+  const player = assertTurnAndPhase(state, userId, ['DRAWN', 'EXCHANGE_OR_REVEAL']);
+  if (row < 0 || row >= GRID_ROWS || col < 0 || col >= GRID_COLS) throw new Error('Invalid grid position');
+
+  const cell = player.grid[row][col];
+  const oldValue = cell.value;
+  cell.value = state.drawnCard;
+  cell.revealed = true;
+  state.discard.push(oldValue);
+  state.drawnCard = null;
+
+  applyPostMoveChecks(state, player);
+  endTurn(state);
+  return state;
+}
+
+/* À implémenter dans tâches suivantes — pour l'instant stub */
+function applyPostMoveChecks(state, player) {
+  /* sera complété par la détection de colonnes identiques + dernier tour */
+}
+
+/* Avance au siège suivant en sautant les joueurs ayant tout révélé */
+function endTurn(state) {
+  state.currentTurn = (state.currentTurn + 1) % state.players.length;
+  state.turnPhase = 'DRAW';
+  state.drawnCard = null;
+}
+
 /* Choisit le siège dont la somme des cartes révélées est la plus haute (en cas d'égalité, le plus petit seatIndex) */
 function pickStartingSeat(state) {
   let bestSeat = Infinity;

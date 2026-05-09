@@ -127,7 +127,7 @@ describe('revealInitial', () => {
   });
 });
 
-import { drawFromDeck, drawFromDiscard } from './rules.js';
+import { drawFromDeck, drawFromDiscard, exchange } from './rules.js';
 
 function playingState() {
   let s = createInitialState({
@@ -188,5 +188,41 @@ describe('drawFromDiscard', () => {
     s.discard = [];
     expect(() => drawFromDiscard(s, { userId: s.players[s.currentTurn].userId }))
       .toThrow(/empty discard/i);
+  });
+});
+
+describe('exchange', () => {
+  it('swaps drawnCard with grid card, old card revealed and discarded, ends turn', () => {
+    const s = playingState();
+    const userId = s.players[s.currentTurn].userId;
+    const turnBefore = s.currentTurn;
+    s.turnPhase = 'DRAWN';
+    s.drawnCard = 99;                                   /* valeur sentinelle */
+    const oldValue = s.players[turnBefore].grid[1][2].value;
+    const next = exchange(s, { userId, row: 1, col: 2 });
+
+    expect(next.players[turnBefore].grid[1][2].value).toBe(99);
+    expect(next.players[turnBefore].grid[1][2].revealed).toBe(true);
+    expect(next.discard[next.discard.length - 1]).toBe(oldValue);
+    expect(next.drawnCard).toBe(null);
+    expect(next.currentTurn).not.toBe(turnBefore);
+    expect(next.turnPhase).toBe('DRAW');
+  });
+
+  it('works from EXCHANGE_OR_REVEAL phase', () => {
+    const s = playingState();
+    const userId = s.players[s.currentTurn].userId;
+    s.turnPhase = 'EXCHANGE_OR_REVEAL';
+    s.drawnCard = 7;
+    const next = exchange(s, { userId, row: 0, col: 2 });
+    expect(next.players[next.currentTurn === 0 ? 1 : 0].seatIndex).not.toBe(s.currentTurn);
+  });
+
+  it('rejects invalid row/col', () => {
+    const s = playingState();
+    s.turnPhase = 'DRAWN';
+    s.drawnCard = 0;
+    expect(() => exchange(s, { userId: s.players[s.currentTurn].userId, row: 5, col: 0 }))
+      .toThrow(/invalid/i);
   });
 });
