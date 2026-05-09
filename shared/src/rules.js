@@ -79,11 +79,11 @@ export function revealInitial(state, { userId, row, col }) {
 
 /* Choisit le siège dont la somme des cartes révélées est la plus haute (en cas d'égalité, le plus petit seatIndex) */
 function pickStartingSeat(state) {
-  let bestSeat = 0;
+  let bestSeat = Infinity;
   let bestSum = -Infinity;
   for (const p of state.players) {
     const sum = p.grid.flat().filter(c => c.revealed).reduce((a, c) => a + c.value, 0);
-    if (sum > bestSum) {
+    if (sum > bestSum || (sum === bestSum && p.seatIndex < bestSeat)) {
       bestSum = sum;
       bestSeat = p.seatIndex;
     }

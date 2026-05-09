@@ -112,4 +112,17 @@ describe('revealInitial', () => {
     state = revealInitial(state, { userId: 'u2', row: 0, col: 1 });
     expect(state.currentTurn).toBe(0);
   });
+
+  it('on tied sums, picks lowest seatIndex', () => {
+    let state = makeState();
+    state.players[0].grid[0][0].value = 5;
+    state.players[0].grid[0][1].value = 5;
+    state.players[1].grid[0][0].value = 5;
+    state.players[1].grid[0][1].value = 5;
+    state = revealInitial(state, { userId: 'u1', row: 0, col: 0 });
+    state = revealInitial(state, { userId: 'u1', row: 0, col: 1 });
+    state = revealInitial(state, { userId: 'u2', row: 0, col: 0 });
+    state = revealInitial(state, { userId: 'u2', row: 0, col: 1 });
+    expect(state.currentTurn).toBe(0);
+  });
 });
